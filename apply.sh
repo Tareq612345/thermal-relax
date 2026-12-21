@@ -18,6 +18,9 @@ STOP_THERMAL_HAL=0
 DISABLE_MODES=0
 DAEMONS="mi_thermald vendor.mi_thermald thermal-engine vendor.thermal-engine"
 
+# printed by status and by the Action button; also shipped as WARNING.txt
+WARNING="This module can power the phone off completely when several apps are open, even while it stays cool. It is more likely with other performance or thermal mods active. Remove it and reboot if that happens. Do not install it on a device you depend on."
+
 STOP_BIN=/system/bin/stop
 START_BIN=/system/bin/start
 [ -x "$STOP_BIN" ] || STOP_BIN=stop
@@ -237,6 +240,7 @@ thermal_status() {
   echo "protect_critical=$PROTECT_CRITICAL"
   echo "stop_thermal_hal=$STOP_THERMAL_HAL"
   echo "disable_modes=$DISABLE_MODES"
+  echo "warning=$WARNING"
 
   halnow=$(daemon_state vendor.thermal-hal)
   halreq=0

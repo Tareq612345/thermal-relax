@@ -150,6 +150,7 @@ su -c "ps -A | grep -i therm"
 ```
 thermal_relax/
 ├── module.prop          بيانات الموديول
+├── WARNING.txt          تحذير الإطفاء، وهو نفسه في نافذة التأكيد
 ├── apply.sh             تشغيل / إيقاف / حالة / نقاط
 ├── action.sh            يعمل من زر Action
 ├── service.sh           يطبّق الحالة المحفوظة بعد الإقلاع

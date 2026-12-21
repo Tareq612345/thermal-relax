@@ -1,0 +1,1 @@
+This module can power the phone off completely when several apps are open, even while it stays cool. It is more likely with other performance or thermal mods active. Remove it and reboot if that happens. Do not install it on a device you depend on.

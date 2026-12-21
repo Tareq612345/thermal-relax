@@ -147,6 +147,7 @@ The module protects the current and voltage limits, not the battery temperature 
 ```
 thermal_relax/
 ├── module.prop          module metadata
+├── WARNING.txt          the shutdown warning, also in the confirm dialog
 ├── apply.sh             on / off / status / trips
 ├── action.sh            runs from the Action button
 ├── service.sh           applies the saved state after boot

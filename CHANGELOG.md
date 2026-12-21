@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.5
+
+- The shutdown warning is now where people actually see it: in the confirm dialog before the switch turns on, as one line in `apply.sh status`, as one line in the Action button output, in the `module.prop` description, and as `WARNING.txt` inside the zip.
+- No behaviour change. Same trip points, same daemons, same restore.
+
 ## v1.4
 
 - The module no longer sets the thermal zones to `disabled` by default. It raises the trip points and leaves the mode alone, so the zones keep reporting their temperature. On this kernel a disabled zone stops reporting and reads 0, which left the dashboard with nothing to show while the module was working. Disabling the modes is now a separate switch, off by default, and the README says what it costs.
