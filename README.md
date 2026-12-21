@@ -1,0 +1,148 @@
+> **Warning: read this before you install.**
+>
+> Thermal Relax removes a protection the manufacturer put there. The chip can run hotter than it was designed to, and heat ages the battery.
+>
+> If the phone ever powers off by itself under load, that is the hardware protecting itself. Turn the module off.
+
+# Thermal Relax
+
+A Magisk / KernelSU module that removes Android's thermal throttle ceilings on a rooted phone, and puts them back with one tap.
+
+No app, no background service of its own, no local web server.
+
+<p align="center">
+  <img src="screenshots/dashboard-en.png" width="300" alt="Thermal Relax dashboard">
+  <img src="screenshots/dashboard-ar.png" width="300" alt="لوحة التحكم">
+</p>
+
+## What it does
+
+When it is on:
+
+1. Stops the vendor thermal daemons that enforce the limits: `mi_thermald`, `vendor.mi_thermald`, `thermal-engine`, `vendor.thermal-engine`.
+2. Sets the thermal zones to `disabled`, which stops the kernel's step-wise cooling from capping the CPU and GPU.
+3. Raises every writable trip point to the ceiling you choose, 120 °C by default, as a second wall behind that.
+
+Three things it leaves alone on purpose:
+
+- **Battery current and voltage zones** (`bcl`, `ibat`, `vbat`). These are not temperature limits. They stop the phone from drawing more current than the cell can give, and on an older battery they are the difference between holding up under load and switching off.
+- **Critical trip points.** A `critical` trip is the kernel's last resort: at that temperature it shuts the device down. Throttling is not the same thing, so the module leaves those at their stock values. You can turn that protection off in the dashboard.
+- **The thermal HAL.** It keeps running. Stopping it takes the framework's temperature readings away, so it has its own switch, off by default. There is a section on it below.
+
+Turning it off restores the trip values saved before the first run, so the ceilings come back without a reboot.
+
+## Install
+
+1. Download the zip from Releases.
+2. Open your root manager, go to Modules, Install from storage, and pick the zip.
+3. Reboot.
+
+It turns itself on a few seconds after boot.
+
+Works on Magisk, KernelSU, KernelSU Next and APatch. The Action button needs Magisk 28.0 or newer.
+
+## The dashboard
+
+KernelSU, KernelSU Next and APatch show a WebUI button on the module card. The Magisk app has no module WebUI of its own, so on Magisk open the same page with KsuWebUI or MMRL. Both are free and both just load `webroot/index.html` from the module folder.
+
+The page shows the live state, the hottest core and the battery temperature, how many zones are really off, and lets you switch the module, pick the ceiling, and protect or raise the critical trips. Every change applies immediately.
+
+It is in English and Arabic, and follows the phone's layout direction.
+
+## Without the dashboard
+
+The Action button on the module card toggles it.
+
+Or from a terminal:
+
+```sh
+su -c "sh /data/adb/modules/thermal_relax/apply.sh on"
+su -c "sh /data/adb/modules/thermal_relax/apply.sh off"
+su -c "sh /data/adb/modules/thermal_relax/apply.sh status"
+```
+
+## Settings
+
+The settings live in `/data/adb/thermal_relax/config`, which the dashboard writes for you.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `TARGET_TEMP` | `120000` | Ceiling written to the trip points, in millidegrees. Clamped between 70 and 150 °C. |
+| `PROTECT_CRITICAL` | `1` | Leave `critical` trip points at their stock values. |
+| `STOP_THERMAL_HAL` | `0` | Stop `vendor.thermal-hal` as well. Temperature readings stop. |
+
+## The thermal HAL switch
+
+`vendor.thermal-hal` is the service Android asks for temperatures. Stopping it is a bigger step than stopping a daemon: the framework loses its readings, anything that asks for thermal status gets nothing back, and a few phones behave oddly once the numbers disappear.
+
+So it is off by default and it has its own switch, separate from the ceilings switch. Turn it on only if the ceilings are gone and the phone is still being held back, which is what happens when the HAL itself is doing the throttling.
+
+While it is on, expect apps that show temperatures or battery health to go blank, and watch for anything strange around charging or performance. Turning the switch off starts the service again straight away. So does turning the module off, and so does uninstalling it.
+
+## Check that it works
+
+```sh
+su -c "sh /data/adb/modules/thermal_relax/apply.sh status"
+su -c "ps -A | grep -i therm"
+```
+
+Expected: `state=on`, `zones_off` equal to the zone count minus the battery zones, and the two thermal daemons stopped. The thermal HAL shows `running` unless you turned its own switch on.
+
+## Turning it off
+
+Dashboard toggle, Action button, or `apply.sh off`. Immediate, no reboot.
+
+A reboot always gives the kernel's own values back, and the module applies again after boot while it is on. Uninstalling restores everything and deletes the state folder.
+
+## What it cannot do
+
+- It cannot unlock frequencies or voltages. Those live in the kernel.
+- It cannot touch thermal control that runs inside a vendor service with its own config, such as Pixel's `perfmgr` or some Samsung and MediaTek setups. The thermal HAL is the exception, and only through its own switch. On those phones you may see little difference even though the zones report as disabled.
+- Some kernels expose trip points read-only. The module counts what it could write, and the dashboard shows the difference.
+- It does not survive a factory reset or a ROM flash.
+
+## Is it safe
+
+Honest answer: it removes a protection the maker put there, and the chip can run hotter than it was designed to.
+
+What to watch for: the phone getting uncomfortable to hold, the battery draining much faster, or the phone switching itself off under load. Any of those means turn it off.
+
+Heat ages a lithium battery. That is a fact about the cell, not a bug in the module.
+
+For a middle ground, set the ceiling to 90 or 100 °C instead of 120 and leave the critical trips protected.
+
+## FAQ
+
+**Will it work on my phone?**
+It needs root and at least one thermal zone in `/sys/class/thermal`. `apply.sh status` tells you what it found. If `zones_total` is 0, this phone does not expose thermal control the way the module expects.
+
+**Does it break SafetyNet or Play Integrity?**
+Root does that. This module only changes thermal settings while it runs.
+
+**Will it make my phone faster?**
+It removes the throttling. It does not add performance the chip does not have. In a long gaming session the difference is usually visible after the first few minutes.
+
+**Why is the battery zone disabled if the battery is protected?**
+The module protects the current and voltage limits, not the battery temperature zone. Every temperature zone is disabled, including the one that reports battery temperature, because its trip points throttle the CPU the same way the others do.
+
+## Layout
+
+```
+thermal_relax/
+├── module.prop          module metadata
+├── apply.sh             on / off / status
+├── action.sh            runs from the Action button
+├── service.sh           applies the saved state after boot
+├── uninstall.sh         restores the device when the module is removed
+├── customize.sh         installer messages
+├── webroot/index.html   the dashboard
+└── META-INF/            installer entry point
+```
+
+## Credits
+
+The sysfs approach is the same one other thermal modules use. The idea to stop the daemons and leave the battery current and voltage zones alone comes from watching what actually runs on a Xiaomi SM6150 device.
+
+## License
+
+MIT
