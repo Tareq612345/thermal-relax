@@ -33,7 +33,7 @@ Turning it off restores the trip values saved before the first run, so the ceili
 
 ## Install
 
-1. Download the zip from Releases.
+1. Download the zip from [Releases](https://github.com/Tareq612345/thermal-relax/releases/latest).
 2. Open your root manager, go to Modules, Install from storage, and pick the zip.
 3. Reboot.
 
