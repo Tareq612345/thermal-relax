@@ -20,13 +20,14 @@ No app, no background service of its own, no local web server.
 When it is on:
 
 1. Stops the vendor thermal daemons that enforce the limits: `mi_thermald`, `vendor.mi_thermald`, `thermal-engine`, `vendor.thermal-engine`.
-2. Sets the thermal zones to `disabled`, which stops the kernel's step-wise cooling from capping the CPU and GPU.
-3. Raises every writable trip point to the ceiling you choose, 120 °C by default, as a second wall behind that.
+2. Raises every writable trip point to the ceiling you choose, 120 °C by default. A zone whose trips all sit at 120 °C cannot throttle below 120, so the ceiling does the job, and the zone keeps reporting its temperature while it does.
+3. Leaves the zone modes alone. Disabling the modes is a separate switch, off by default; the section on it below says what it costs.
 
-Three things it leaves alone on purpose:
+Four things it leaves alone on purpose:
 
-- **Battery current and voltage zones** (`bcl`, `ibat`, `vbat`). These are not temperature limits. They stop the phone from drawing more current than the cell can give, and on an older battery they are the difference between holding up under load and switching off.
+- **Battery current and voltage zones** (`bcl`, `ibat`, `vbat`, `vph`, `vbus`). These are not temperature limits. They stop the phone from drawing more current than the cell can give, and on an older battery they are the difference between holding up under load and switching off.
 - **Critical trip points.** A `critical` trip is the kernel's last resort: at that temperature it shuts the device down. Throttling is not the same thing, so the module leaves those at their stock values. You can turn that protection off in the dashboard.
+- **Zone modes**, unless you turn that switch on. See below.
 - **The thermal HAL.** It keeps running. Stopping it takes the framework's temperature readings away, so it has its own switch, off by default. There is a section on it below.
 
 Turning it off restores the trip values saved before the first run, so the ceilings come back without a reboot.
@@ -45,7 +46,7 @@ Works on Magisk, KernelSU, KernelSU Next and APatch. The Action button needs Mag
 
 KernelSU, KernelSU Next and APatch show a WebUI button on the module card. The Magisk app has no module WebUI of its own, so on Magisk open the same page with KsuWebUI or MMRL. Both are free and both just load `webroot/index.html` from the module folder.
 
-The page shows the live state, the hottest core and the battery temperature, how many zones are really off, and lets you switch the module, pick the ceiling, and protect or raise the critical trips. Every change applies immediately.
+The page shows the live state, the hottest core and the battery temperature, how many zones have their trip points at the ceiling, how many are disabled (normally none), and lets you switch the module, pick the ceiling, protect or raise the critical trips, and stop the HAL. Every change applies immediately.
 
 It is in English and Arabic, and follows the phone's layout direction.
 
@@ -70,6 +71,16 @@ The settings live in `/data/adb/thermal_relax/config`, which the dashboard write
 | `TARGET_TEMP` | `120000` | Ceiling written to the trip points, in millidegrees. Clamped between 70 and 150 °C. |
 | `PROTECT_CRITICAL` | `1` | Leave `critical` trip points at their stock values. |
 | `STOP_THERMAL_HAL` | `0` | Stop `vendor.thermal-hal` as well. Temperature readings stop. |
+| `DISABLE_MODES` | `0` | Also set the thermal zones to `disabled`. See below before you turn this on. |
+
+## Disabling the zone modes
+
+Raising the trips is enough to remove the ceiling, so the module no longer disables the zones by default. It used to, and that cost more than it bought: on this kernel a zone whose mode is `disabled` stops reporting its temperature and reads 0, so the dashboard had nothing to show and the module looked broken while it was working.
+
+There is still a switch for it, because on some kernels the mode is the only thing that holds the step-wise cooling back. It is off by default. Turn it on if the ceilings are raised and the phone is still being throttled, and be ready for the trade:
+
+- On most kernels every disabled zone reads 0 °C, so the hottest core and battery tiles go blank. The zone count turns into a count of disabled zones, which is honest but less useful.
+- Turning it off again re-enables the zones and writes their old mode back. Nothing is left disabled by accident.
 
 ## The thermal HAL switch
 
@@ -79,6 +90,8 @@ So it is off by default and it has its own switch, separate from the ceilings sw
 
 While it is on, expect apps that show temperatures or battery health to go blank, and watch for anything strange around charging or performance. Turning the switch off starts the service again straight away. So does turning the module off, and so does uninstalling it.
 
+One thing this switch cannot promise: on ROMs where `init` is set to restart the service, stopping it does not hold. The module checks after stopping it, and when the service came back the dashboard says so under the switch and the HAL shows `running`. It does not report a stop that did not happen. On those ROMs the only real lever left is the ceilings.
+
 ## Check that it works
 
 ```sh
@@ -86,7 +99,7 @@ su -c "sh /data/adb/modules/thermal_relax/apply.sh status"
 su -c "ps -A | grep -i therm"
 ```
 
-Expected: `state=on`, `zones_off` equal to the zone count minus the battery zones, and the two thermal daemons stopped. The thermal HAL shows `running` unless you turned its own switch on.
+Expected: `state=on`, `zones_at_target` equal to `zones_eligible` (from `apply.sh trips`), `zones_disabled_by_module=0`, and the two thermal daemons stopped. The thermal HAL shows `running` unless you turned its own switch on, and `hal_held=0` with `hal_note=restarted_by_init` means the ROM started it again.
 
 ## Turning it off
 
@@ -97,7 +110,7 @@ A reboot always gives the kernel's own values back, and the module applies again
 ## What it cannot do
 
 - It cannot unlock frequencies or voltages. Those live in the kernel.
-- It cannot touch thermal control that runs inside a vendor service with its own config, such as Pixel's `perfmgr` or some Samsung and MediaTek setups. The thermal HAL is the exception, and only through its own switch. On those phones you may see little difference even though the zones report as disabled.
+- It cannot touch thermal control that runs inside a vendor service with its own config, such as Pixel's `perfmgr` or some Samsung and MediaTek setups. The thermal HAL is the exception, and only through its own switch. On those phones you may see little difference even though every trip point is at the ceiling.
 - Some kernels expose trip points read-only. The module counts what it could write, and the dashboard shows the difference.
 - It does not survive a factory reset or a ROM flash.
 
@@ -122,15 +135,15 @@ Root does that. This module only changes thermal settings while it runs.
 **Will it make my phone faster?**
 It removes the throttling. It does not add performance the chip does not have. In a long gaming session the difference is usually visible after the first few minutes.
 
-**Why is the battery zone disabled if the battery is protected?**
-The module protects the current and voltage limits, not the battery temperature zone. Every temperature zone is disabled, including the one that reports battery temperature, because its trip points throttle the CPU the same way the others do.
+**Why is the battery zone not touched?**
+The module protects the current and voltage limits, not the battery temperature zone. Those zones stop the phone from pulling more current than the cell can give, so they are never written to. The battery temperature zone still has its trip points raised like the others, because they throttle the CPU the same way.
 
 ## Layout
 
 ```
 thermal_relax/
 ├── module.prop          module metadata
-├── apply.sh             on / off / status
+├── apply.sh             on / off / status / trips
 ├── action.sh            runs from the Action button
 ├── service.sh           applies the saved state after boot
 ├── uninstall.sh         restores the device when the module is removed

@@ -10,10 +10,12 @@ STATE_DIR=${TR_STATE_DIR:-/data/adb/thermal_relax}
 SYS=${TR_SYSFS:-/sys/class/thermal}
 CONF="$STATE_DIR/config"
 BAK="$STATE_DIR/backup"
+DISABLED_LIST="$STATE_DIR/disabled.list"
 
 TARGET_TEMP=120000
 PROTECT_CRITICAL=1
 STOP_THERMAL_HAL=0
+DISABLE_MODES=0
 DAEMONS="mi_thermald vendor.mi_thermald thermal-engine vendor.thermal-engine"
 
 STOP_BIN=/system/bin/stop
@@ -41,6 +43,7 @@ load_config() {
   [ "$TARGET_TEMP" -gt 150000 ] && TARGET_TEMP=150000
   [ "$PROTECT_CRITICAL" = "0" ] || PROTECT_CRITICAL=1
   [ "$STOP_THERMAL_HAL" = "1" ] || STOP_THERMAL_HAL=0
+  [ "$DISABLE_MODES" = "1" ] || DISABLE_MODES=0
 }
 
 # battery current and voltage zones: never touched, they are not temperature limits
@@ -87,13 +90,20 @@ start_daemons() {
   done
 }
 
-# the thermal HAL is its own switch: stopping it takes the framework's temperature
-# readings away, so it only happens when the config asks for it
+# The thermal HAL is its own switch: stopping it takes the framework's temperature
+# readings away, so it only happens when the config asks for it. Some ROMs have
+# init restart the service straight away; we check, and the state file records
+# what actually happened instead of what we asked for.
 hal_switch() {
   if [ "$STOP_THERMAL_HAL" = "1" ]; then
     [ "$(daemon_state vendor.thermal-hal)" = "absent" ] && return 0
     "$STOP_BIN" vendor.thermal-hal >/dev/null 2>&1
-    printf 'stopped\n' > "$STATE_DIR/hal.state"
+    sleep 2
+    if [ "$(daemon_state vendor.thermal-hal)" = "running" ]; then
+      printf 'restarted\n' > "$STATE_DIR/hal.state"
+    else
+      printf 'stopped\n' > "$STATE_DIR/hal.state"
+    fi
   elif [ -f "$STATE_DIR/hal.state" ]; then
     "$START_BIN" vendor.thermal-hal >/dev/null 2>&1
     rm -f "$STATE_DIR/hal.state"
@@ -111,7 +121,7 @@ backup_zone() {
   z="$1"
   zn=${z##*/}
   mkdir -p "$BAK" 2>/dev/null
-  if [ -r "$z/mode" ] && [ ! -f "$BAK/$zn.mode" ]; then
+  if [ "$DISABLE_MODES" = "1" ] && [ -w "$z/mode" ] && [ ! -f "$BAK/$zn.mode" ]; then
     read_first "$z/mode"
     printf '%s\n' "$REPLY" > "$BAK/$zn.mode"
   fi
@@ -125,17 +135,41 @@ backup_zone() {
   done
 }
 
+# put back every mode the module disabled (including the ones an older build
+# disabled before the backup list existed) and forget the list
+restore_disabled_modes() {
+  [ -d "$BAK" ] || return 0
+  for b in "$BAK"/*.mode; do
+    [ -f "$b" ] || continue
+    zn=${b##*/}
+    zn=${zn%.mode}
+    z="$SYS/$zn"
+    [ -d "$z" ] && [ -w "$z/mode" ] || continue
+    read_first "$b"
+    printf '%s\n' "$REPLY" > "$z/mode" 2>/dev/null
+    rm -f "$b"
+  done
+  rm -f "$DISABLED_LIST"
+}
+
 thermal_on() {
   load_config
   stop_daemons
   hal_switch
   mkdir -p "$BAK" 2>/dev/null
+  # turning the mode switch back off re-enables the zones we disabled last time
+  [ "$DISABLE_MODES" = "1" ] || restore_disabled_modes
+  rm -f "$DISABLED_LIST"
   for z in "$SYS"/thermal_zone*; do
     [ -d "$z" ] || continue
     read_first "$z/type"
     is_battery_zone "$REPLY" && continue
+    zn=${z##*/}
     backup_zone "$z"
-    [ -w "$z/mode" ] && printf 'disabled\n' > "$z/mode" 2>/dev/null
+    if [ "$DISABLE_MODES" = "1" ] && [ -w "$z/mode" ]; then
+      printf 'disabled\n' > "$z/mode" 2>/dev/null
+      printf '%s\n' "$zn" >> "$DISABLED_LIST"
+    fi
     for tp in "$z"/trip_point_*_temp; do
       [ -w "$tp" ] || continue
       read_first "$tp"
@@ -156,32 +190,35 @@ thermal_on() {
   thermal_status
 }
 
+# restore from the backup folder itself, so every value the module changed comes
+# back even if a zone has since been dropped from the apply loop
 thermal_off() {
   start_daemons
   start_hal
-  for z in "$SYS"/thermal_zone*; do
-    [ -d "$z" ] || continue
-    read_first "$z/type"
-    is_battery_zone "$REPLY" && continue
-    zn=${z##*/}
-    if [ -w "$z/mode" ]; then
-      if [ -r "$BAK/$zn.mode" ]; then
-        read_first "$BAK/$zn.mode"
-        printf '%s\n' "$REPLY" > "$z/mode" 2>/dev/null
-      else
-        printf 'enabled\n' > "$z/mode" 2>/dev/null
-      fi
-    fi
-    for tp in "$z"/trip_point_*_temp; do
-      [ -w "$tp" ] || continue
-      b="$BAK/$zn.${tp##*/}"
-      if [ -r "$b" ]; then
-        read_first "$b"
-        printf '%s\n' "$REPLY" > "$tp" 2>/dev/null
-      fi
+  if [ -d "$BAK" ]; then
+    for b in "$BAK"/*.mode; do
+      [ -f "$b" ] || continue
+      zn=${b##*/}
+      zn=${zn%.mode}
+      z="$SYS/$zn"
+      [ -d "$z" ] && [ -w "$z/mode" ] || continue
+      read_first "$b"
+      printf '%s\n' "$REPLY" > "$z/mode" 2>/dev/null
     done
-  done
-  rm -rf "$BAK" 2>/dev/null
+    for b in "$BAK"/*.trip_point_*_temp; do
+      [ -f "$b" ] || continue
+      name=${b##*/}
+      zn=${name%%.*}
+      tp=${name#*.}
+      z="$SYS/$zn"
+      [ -d "$z" ] || continue
+      p="$z/$tp"
+      [ -w "$p" ] || continue
+      read_first "$b"
+      printf '%s\n' "$REPLY" > "$p" 2>/dev/null
+    done
+  fi
+  rm -rf "$BAK" "$DISABLED_LIST" 2>/dev/null
   printf 'off\n' > "$STATE_DIR/state"
   date '+%Y-%m-%d %H:%M' > "$STATE_DIR/since" 2>/dev/null
   thermal_status
@@ -199,10 +236,30 @@ thermal_status() {
   echo "target=$TARGET_TEMP"
   echo "protect_critical=$PROTECT_CRITICAL"
   echo "stop_thermal_hal=$STOP_THERMAL_HAL"
-  if [ -f "$STATE_DIR/hal.state" ]; then
-    echo "hal_stopped_by_module=1"
+  echo "disable_modes=$DISABLE_MODES"
+
+  halnow=$(daemon_state vendor.thermal-hal)
+  halreq=0
+  [ -f "$STATE_DIR/hal.state" ] && halreq=1
+  echo "hal_stopped_by_module=$halreq"
+  if [ "$halreq" = "1" ]; then
+    if [ "$halnow" = "running" ]; then
+      echo "hal_held=0"
+      echo "hal_note=restarted_by_init"
+    else
+      echo "hal_held=1"
+      echo "hal_note=held"
+    fi
   else
-    echo "hal_stopped_by_module=0"
+    echo "hal_held=0"
+    echo "hal_note=none"
+  fi
+
+  zdm=0
+  if [ -f "$DISABLED_LIST" ]; then
+    while read -r ln; do
+      [ -n "$ln" ] && zdm=$((zdm + 1))
+    done < "$DISABLED_LIST"
   fi
 
   zt=0; zb=0; zoff=0; zro=0; tmax=0; tmaxz=""; tbatt=0; rej=""; nrej=0
@@ -248,6 +305,7 @@ thermal_status() {
   echo "zones_total=$zt"
   echo "zones_battery=$zb"
   echo "zones_off=$zoff"
+  echo "zones_disabled_by_module=$zdm"
   echo "zones_readonly=$zro"
   echo "temp_max=$tmax"
   echo "temp_max_zone=$tmaxz"
@@ -255,31 +313,41 @@ thermal_status() {
   echo "temp_rejected=$rej"
   echo "daemon_mi_thermald=$(daemon_state mi_thermald)"
   echo "daemon_thermal_engine=$(daemon_state thermal-engine)"
-  echo "daemon_thermal_hal=$(daemon_state vendor.thermal-hal)"
+  echo "daemon_thermal_hal=$halnow"
 }
 
 # expensive: every trip point, so the page asks for it once instead of every poll
 thermal_trips() {
   load_config
-  trips=0; trat=0; tcrit=0
+  trips=0; trat=0; tcrit=0; zel=0; zat=0
   for z in "$SYS"/thermal_zone*; do
     [ -d "$z" ] || continue
+    read_first "$z/type"
+    is_battery_zone "$REPLY" && continue
+    zel=$((zel + 1))
+    zone_hit=0
     for tp in "$z"/trip_point_*_temp; do
       [ -e "$tp" ] || continue
       trips=$((trips + 1))
       read_first "$tp"
       v=$REPLY
       case "$v" in ''|*[!0-9]*) continue ;; esac
-      [ "$v" = "$TARGET_TEMP" ] && trat=$((trat + 1))
+      if [ "$v" = "$TARGET_TEMP" ]; then
+        trat=$((trat + 1))
+        zone_hit=1
+      fi
       tt=${tp%_temp}_type
       if [ -r "$tt" ]; then
         read_first "$tt"
         [ "$REPLY" = "critical" ] && tcrit=$((tcrit + 1))
       fi
     done
+    [ "$zone_hit" = "1" ] && zat=$((zat + 1))
   done
   echo "trips=$trips"
   echo "trips_at_target=$trat"
+  echo "zones_at_target=$zat"
+  echo "zones_eligible=$zel"
   echo "trips_critical=$tcrit"
 }
 

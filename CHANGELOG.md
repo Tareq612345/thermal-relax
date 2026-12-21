@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4
+
+- The module no longer sets the thermal zones to `disabled` by default. It raises the trip points and leaves the mode alone, so the zones keep reporting their temperature. On this kernel a disabled zone stops reporting and reads 0, which left the dashboard with nothing to show while the module was working. Disabling the modes is now a separate switch, off by default, and the README says what it costs.
+- The HAL switch no longer reports a stop the ROM undid. After stopping `vendor.thermal-hal` the module checks again, and when `init` started it back the dashboard says so and `status` reports `hal_held=0` with `hal_note=restarted_by_init`.
+- `off` restores straight from the backup folder, so every value the module changed comes back even if a zone has left the apply loop. A zone whose mode was never touched is not written to at all.
+- The dashboard shows zones with their trip points at the ceiling, and counts disabled zones separately, which is normally 0.
+
 ## v1.3
 
 - Voltage rail protections (`vph`, `vbus`) are now left alone like the other battery protections. On some devices they were being disabled and their trip points raised, which is the opposite of what the README promises.
