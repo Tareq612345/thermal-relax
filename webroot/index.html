@@ -119,8 +119,9 @@
 
   <div class="card">
     <h2 data-t="status">Status</h2>
-    <div class="row"><span class="k" data-t="zones">Zones disabled</span><span class="v" id="zones">—</span></div>
+    <div class="row"><span class="k" data-t="zonesAt">Zones at ceiling</span><span class="v" id="zat">—</span></div>
     <div class="row"><span class="k" data-t="trips">Trip points at ceiling</span><span class="v" id="trips">—</span></div>
+    <div class="row"><span class="k" data-t="zones">Zones disabled</span><span class="v" id="zones">—</span></div>
     <div class="row"><span class="k" data-t="dmi">mi_thermald</span><span class="v" id="dmi">—</span></div>
     <div class="row"><span class="k" data-t="dte">thermal-engine</span><span class="v" id="dte">—</span></div>
     <div class="row"><span class="k" data-t="dhal">thermal HAL</span><span class="v dim" id="dhalv">—</span></div>
@@ -147,6 +148,12 @@
     </div>
     <p class="hint" id="h-crit" hidden data-t="criticalHint">Critical trips are the kernel's last resort: at that temperature the phone shuts down. Protected means the module leaves them at their stock values.</p>
     <div class="row">
+      <span class="k" data-t="disableModes">Disable zone modes</span>
+      <button class="info" id="i-modes">i</button>
+      <button class="switch sm" id="sw-modes" role="switch" aria-checked="false"><span class="knob"></span></button>
+    </div>
+    <p class="hint" id="h-modes" hidden data-t="disableModesHint">Off by default. On most kernels a disabled thermal zone stops reporting its temperature, so the readings above go blank while it is on. Leave this off unless your kernel keeps reporting with the mode disabled.</p>
+    <div class="row">
       <span class="k" data-t="battery">Battery current and voltage</span>
       <span class="v ok" data-t="always">always on</span>
     </div>
@@ -156,10 +163,11 @@
       <button class="switch sm" id="sw-hal" role="switch" aria-checked="false"><span class="knob"></span></button>
     </div>
     <p class="hint" id="h-hal" hidden data-t="halHint">Stops vendor.thermal-hal. The framework loses its temperature readings, and apps that ask for thermal status get nothing back.</p>
+    <p class="hint" id="halnote" hidden></p>
   </div>
 
   <div class="foot">
-    <span dir="ltr"><span id="path">/data/adb/modules/thermal_relax</span> · <span id="ver">v1.1</span></span><br>
+    <span dir="ltr"><span id="path">/data/adb/modules/thermal_relax</span> · <span id="ver">v1.4</span></span><br>
     <button id="refresh" data-t="refresh">Refresh</button>
   </div>
 </div>
@@ -190,13 +198,16 @@
   var T = {
     en:{
       sub:"Thermal ceilings", stateOn:"Ceilings removed", stateOff:"Stock thermal control",
-      since:"since", zones:"Zones disabled", trips:"Trip points at ceiling",
+      since:"since", zones:"Zones disabled", zonesAt:"Zones at ceiling", trips:"Trip points at ceiling",
       dmi:"mi_thermald", dte:"thermal-engine", dhal:"thermal HAL",
       settings:"Settings", ceiling:"Ceiling", status:"Status",
       ceilingHint:"Every writable trip point is raised to this value. Higher means less throttling.",
       critical:"Critical shutdown trips", criticalHint:"Critical trips are the kernel's last resort: at that temperature the phone shuts down. Protected means the module leaves them at their stock values.",
       battery:"Battery current and voltage", always:"always on",
       halSwitch:"Thermal HAL (readings stop)",
+      disableModes:"Disable zone modes",
+      disableModesHint:"Off by default. On most kernels a disabled thermal zone stops reporting its temperature, so the readings above go blank while it is on. Leave this off unless your kernel keeps reporting with the mode disabled.",
+      halRestarted:"The system restarted the thermal HAL after the module stopped it. On this ROM the switch cannot hold, so the HAL is still running.",
       halHint:"Stops vendor.thermal-hal. The framework loses its temperature readings, and apps that ask for thermal status get nothing back. Off by default, and only worth it if the HAL is still throttling you.",
       hottest:"Hottest core", batt:"Battery", refresh:"Refresh",
       noshell:"Open this page from your root manager (KernelSU, KernelSU Next, APatch, or KsuWebUI on Magisk) so the controls can run.",
@@ -210,13 +221,16 @@
     },
     ar:{
       sub:"سقوف الحرارة", stateOn:"السقوف مرفوعة", stateOff:"الحماية الأصلية شغّالة",
-      since:"منذ", zones:"مناطق معطّلة", trips:"نقاط عند السقف",
+      since:"منذ", zones:"مناطق معطّلة", zonesAt:"مناطق عند السقف", trips:"نقاط عند السقف",
       dmi:"mi_thermald", dte:"thermal-engine", dhal:"طبقة الهال الحرارية",
       settings:"الإعدادات", ceiling:"السقف", status:"الحالة",
       ceilingHint:"كل نقطة حماية قابلة للكتابة تُرفع إلى هذه القيمة. الأعلى يعني قص أقل.",
       critical:"نقاط الإطفاء الحراري", criticalHint:"نقاط critical هي آخر خط دفاع في النواة: عندها يُطفأ الجهاز. المحمية تبقى على قيمتها الأصلية.",
       battery:"تيار وجهد البطارية", always:"مفعّلة دائمًا",
       halSwitch:"طبقة الهال الحرارية (القراءات تختفي)",
+      disableModes:"تعطيل أوضاع المناطق",
+      disableModesHint:"مطفأ افتراضيًا. في معظم الكيرنلات المنطقة الحرارية المعطّلة تتوقف عن إرسال حرارتها، فتصير القراءات فوق فاضية وهو شغّال. اتركه مطفأ إلا إذا كان كيرنلك يستمر في القراءة مع التعطيل.",
+      halRestarted:"النظام أعاد تشغيل طبقة الهال الحرارية بعد ما أوقفها الموديول. على هذا الروم المفتاح ما يقدر يثبّت، والهال لا تزال شغّالة.",
       halHint:"يوقف vendor.thermal-hal. النظام يفقد قراءات الحرارة، والتطبيقات التي تسأل عن الحالة الحرارية لا تجد جوابًا. مطفأ افتراضيًا، ولا داعي له إلا إذا كانت الهال لا تزال تقص.",
       hottest:"أعلى نواة", batt:"البطارية", refresh:"تحديث",
       noshell:"افتح هذه الصفحة من مدير الروت (KernelSU أو KernelSU Next أو APatch أو KsuWebUI على ماجيسك) عشان الأزرار تشتغل.",
@@ -313,12 +327,16 @@
     if(sw.classList.contains("on") !== on) sw.classList.toggle("on", on);
     sw.disabled = !hasShell;
 
-    var zonesTotal = num(S.zones_total) - num(S.zones_battery);
-    setText("zones", S.zones_total ? (num(S.zones_off) + " / " + zonesTotal) : "\u2014");
-    setClass("zones", "v " + (on && zonesTotal > 0 && num(S.zones_off) === zonesTotal ? "ok" : ""));
+    var zat = num(S.zones_at_target), zel = num(S.zones_eligible);
+    setText("zat", zel ? (zat + " / " + zel) : "\u2014");
+    setClass("zat", "v " + (on && zel > 0 && zat >= zel ? "ok" : (on ? "warn" : "")));
 
     setText("trips", S.trips ? (num(S.trips_at_target) + " / " + num(S.trips)) : "\u2014");
     setClass("trips", "v " + (on ? "warn" : ""));
+
+    var zdm = num(S.zones_disabled_by_module);
+    setText("zones", S.zones_total ? String(zdm) : "\u2014");
+    setClass("zones", "v " + (zdm ? "warn" : (S.zones_total ? "ok" : "")));
 
     var pairs = [["dmi", "daemon_mi_thermald"], ["dte", "daemon_thermal_engine"]];
     for(var i = 0; i < pairs.length; i++){
@@ -330,6 +348,10 @@
     var hal = S.daemon_thermal_hal || "unknown";
     setText("dhalv", t(hal) || hal);
     setClass("dhalv", "v " + (hal === "stopped" ? "warn" : "dim"));
+
+    var halNote = (String(S.hal_stopped_by_module) === "1" && String(S.hal_held) !== "1") ? t("halRestarted") : "";
+    $("halnote").hidden = !halNote;
+    setText("halnote", halNote);
 
     var stopHal = String(S.stop_thermal_hal) === "1";
     var sh = $("sw-hal");
@@ -354,6 +376,13 @@
     if(sc.getAttribute("aria-checked") !== cAria) sc.setAttribute("aria-checked", cAria);
     if(sc.classList.contains("on") !== crit) sc.classList.toggle("on", crit);
     sc.disabled = !hasShell;
+
+    var dm = String(S.disable_modes) === "1";
+    var sm = $("sw-modes");
+    var mAria = dm ? "true" : "false";
+    if(sm.getAttribute("aria-checked") !== mAria) sm.setAttribute("aria-checked", mAria);
+    if(sm.classList.contains("on") !== dm) sm.classList.toggle("on", dm);
+    sm.disabled = !hasShell;
 
     var ro = num(S.zones_readonly);
     $("readonly").hidden = !ro;
@@ -399,9 +428,10 @@
   }
 
   function writeConfig(){
-    var cmd = "mkdir -p /data/adb/thermal_relax 2>/dev/null; printf 'TARGET_TEMP=%s\\nPROTECT_CRITICAL=%s\\nSTOP_THERMAL_HAL=%s\\n' " +
+    var cmd = "mkdir -p /data/adb/thermal_relax 2>/dev/null; printf 'TARGET_TEMP=%s\\nPROTECT_CRITICAL=%s\\nSTOP_THERMAL_HAL=%s\\nDISABLE_MODES=%s\\n' " +
       (num(S.target) || 120000) + " " + (String(S.protect_critical) === "0" ? 0 : 1) + " " +
-      (String(S.stop_thermal_hal) === "1" ? 1 : 0) +
+      (String(S.stop_thermal_hal) === "1" ? 1 : 0) + " " +
+      (String(S.disable_modes) === "1" ? 1 : 0) +
       " > /data/adb/thermal_relax/config";
     if(S.state === "on") cmd += ' && sh "' + MOD + '/apply.sh" on';
     return run(cmd, S.state === "on" ? "on" : "saved");
@@ -447,7 +477,13 @@
       writeConfig();
     });
 
-    [["i-ceil","h-ceil"],["i-crit","h-crit"],["i-hal","h-hal"]].forEach(function(pair){
+    $("sw-modes").addEventListener("click", function(){
+      S.disable_modes = String(S.disable_modes) === "1" ? "0" : "1";
+      render();
+      writeConfig();
+    });
+
+    [["i-ceil","h-ceil"],["i-crit","h-crit"],["i-hal","h-hal"],["i-modes","h-modes"]].forEach(function(pair){
       $(pair[0]).addEventListener("click", function(){ $(pair[1]).hidden = !$(pair[1]).hidden; });
     });
 
