@@ -14,12 +14,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check update.json is in step with the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          tag = os.environ["GITHUB_REF_NAME"]
+          prop = {}
+          for line in open("module.prop"):
+              if "=" in line:
+                  k, v = line.split("=", 1)
+                  prop[k.strip()] = v.strip()
+          upd = json.load(open("update.json"))
+          errs = []
+          if prop.get("version") != tag:
+              errs.append("module.prop version %s does not match tag %s" % (prop.get("version"), tag))
+          if str(upd.get("versionCode")) != prop.get("versionCode"):
+              errs.append("update.json versionCode %s does not match module.prop %s" % (upd.get("versionCode"), prop.get("versionCode")))
+          if upd.get("version") != tag:
+              errs.append("update.json version %s does not match tag %s" % (upd.get("version"), tag))
+          if ("/download/%s/" % tag) not in upd.get("zipUrl", ""):
+              errs.append("update.json zipUrl does not point at the %s asset" % tag)
+          if not upd.get("changelog"):
+              errs.append("update.json has no changelog URL")
+          if errs:
+              print("\n".join(errs))
+              sys.exit(1)
+          print("update.json is in step with %s" % tag)
+          PY
+
       - name: Build module zip
         run: |
           NAME="Thermal-Relax-${GITHUB_REF_NAME:-dev}"
           zip -r "$NAME.zip" . \
             -x '.git/*' -x '.github/*' -x 'screenshots/*' \
-            -x 'README*' -x 'LICENSE' -x 'CHANGELOG.md' -x '*.zip'
+            -x 'README*' -x 'LICENSE' -x 'CHANGELOG.md' -x 'RELEASE.md' -x '*.zip'
           echo "ZIP=$NAME.zip" >> "$GITHUB_ENV"
 
       - name: Attach to release
