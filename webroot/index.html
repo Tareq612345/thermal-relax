@@ -77,6 +77,7 @@
   .sheet h3{margin:0 0 9px;font-size:15px;font-weight:600}
   .sheet p{margin:0 0 10px;font-size:13px;color:#c6cfd9;line-height:1.55}
   .sheet p:last-of-type{margin-bottom:16px}
+  .sheet p.warnp{color:#ffb3ae;font-weight:600}
   .btns{display:flex;gap:10px}
   .btn{flex:1;padding:11px 0;border-radius:11px;font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line)}
   .btn.ghost{background:var(--tile);color:var(--text)}
@@ -174,6 +175,7 @@
 <div class="modal" id="confirm" hidden>
   <div class="sheet" role="dialog" aria-modal="true">
     <h3 data-t="cfTitle">Before you turn it on</h3>
+    <p class="warnp" data-t="cfWarn">This module can power the phone off completely when several apps are open, even while it stays cool. It is more likely with other performance or thermal mods active. Remove it and reboot if that happens. Do not install it on a device you depend on.</p>
     <p data-t="cfBody1">This removes a protection the maker put there.</p>
     <p data-t="cfBody2">Heat ages the battery.</p>
     <div class="btns">
@@ -214,6 +216,7 @@
       readonly:"zones are read-only on this kernel and were left as they are.",
       on:"Applied", off:"Restored", saved:"Saved", failed:"Command failed", stopped:"stopped", running:"running", absent:"absent", unknown:"unknown",
       cfTitle:"Before you turn it on",
+      cfWarn:"This module can power the phone off completely when several apps are open, even while it stays cool. It is more likely with other performance or thermal mods active. Remove it and reboot if that happens. Do not install it on a device you depend on.",
       cfBody1:"This removes a protection the maker put there. The chip can run hotter than it was designed to.",
       cfBody2:"Heat ages the battery. If the phone powers off by itself under load, turn this off.",
       cfCancel:"Cancel", cfOk:"Turn on",
@@ -237,6 +240,7 @@
       readonly:"مناطق للقراءة فقط على هذا الكيرنل، وتم تركها كما هي.",
       on:"تم التشغيل", off:"تمت الاستعادة", saved:"تم الحفظ", failed:"فشل الأمر", stopped:"متوقفة", running:"شغّالة", absent:"غير موجودة", unknown:"غير معروف",
       cfTitle:"قبل ما تشغّله",
+      cfWarn:"هذا الموديول قد يُطفئ الجهاز تمامًا عند فتح أكثر من تطبيق، حتى لو بقي باردًا. والاحتمال أكبر مع وجود تعديلات أداء أو حرارة أخرى شغّالة. أزله وأعد التشغيل إذا حدث ذلك. لا تركّبه على جهاز تعتمد عليه.",
       cfBody1:"هذا يزيل حماية وضعها المصنّع، والشريحة قد تعمل أسخن مما صُممت له.",
       cfBody2:"الحرارة تُقصر عمر البطارية. وإذا انطفأ الجهاز من نفسه تحت الحمل فأوقفه.",
       cfCancel:"إلغاء", cfOk:"تشغيل",
