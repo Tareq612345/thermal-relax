@@ -1,5 +1,13 @@
 <div dir="rtl">
 
+> **Warning: this module can power the phone off.**
+>
+> On some devices this module can power the phone off completely when several apps are open, even while the device stays cool. It is more likely when other performance or thermal modifications are active at the same time, such as a kernel manager that locks frequencies and governors, or a ROM thermal profile. If your phone shuts down or reboots after installing, remove the module and reboot. Do not install it on a device you depend on.
+
+> **تحذير: هذا الموديول قد يُطفئ الجهاز.**
+>
+> في بعض الأجهزة قد يُطفئ هذا الموديول الجهاز تمامًا عند فتح أكثر من تطبيق، حتى لو بقي الجهاز باردًا. والاحتمال أكبر عندما تكون تعديلات أداء أو حرارة أخرى شغّالة في الوقت نفسه، مثل مدير كيرنل يثبّت الترددات والحكام، أو بروفايل حراري في الروم. وإذا انطفأ جهازك أو أعاد التشغيل بعد التركيب، فأزل الموديول وأعد التشغيل. لا تركّبه على جهاز تعتمد عليه.
+
 > **تحذير: اقرأ هذا قبل التركيب.**
 >
 > Thermal Relax يزيل حماية وضعها المصنّع. الشريحة قد تعمل أسخن مما صُممت له، والحرارة تُقصر عمر البطارية.

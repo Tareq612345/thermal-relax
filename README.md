@@ -1,3 +1,7 @@
+> **Warning: this module can power the phone off.**
+>
+> On some devices this module can power the phone off completely when several apps are open, even while the device stays cool. It is more likely when other performance or thermal modifications are active at the same time, such as a kernel manager that locks frequencies and governors, or a ROM thermal profile. If your phone shuts down or reboots after installing, remove the module and reboot. Do not install it on a device you depend on.
+
 > **Warning: read this before you install.**
 >
 > Thermal Relax removes a protection the manufacturer put there. The chip can run hotter than it was designed to, and heat ages the battery.
