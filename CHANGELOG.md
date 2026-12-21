@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.3
+
+- Voltage rail protections (`vph`, `vbus`) are now left alone like the other battery protections. On some devices they were being disabled and their trip points raised, which is the opposite of what the README promises.
+- The temperature filter no longer rejects real sensors: `aoss`, `npu`, `cwlan` and `audio` zones now count towards the hottest core. PMIC ADC channels are still rejected.
+
 ## v1.2
 
 - The temperature tile only reads zones whose type looks like a temperature sensor, and rejects anything outside 0 to 150 C. A current zone or a PMIC ADC channel can no longer show up as the hottest core. The zones that were rejected are named in `status` under `temp_rejected`.

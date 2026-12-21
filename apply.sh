@@ -46,7 +46,7 @@ load_config() {
 # battery current and voltage zones: never touched, they are not temperature limits
 is_battery_zone() {
   case "$1" in
-    *bcl*|*ibat*|*vbat*) return 0 ;;
+    *bcl*|*ibat*|*vbat*|*vph*|*vbus*) return 0 ;;
   esac
   return 1
 }
@@ -56,7 +56,7 @@ is_temp_type() {
   case "$1" in
     *cpu*|*gpu*|*soc*|*tsens*|*therm*|*temp*|*skin*|*core*|*cpuss*|*nsp*|*ddr*) return 0 ;;
     *camera*|*video*|*mdm*|*modem*|*quiet*|*xo*|*pa-*|*lpi*|*sdr*|*disp*|*apc*|*q6*) return 0 ;;
-    *batt*|*mmw*) return 0 ;;
+    *batt*|*mmw*|*aoss*|*npu*|*cwlan*|*audio*) return 0 ;;
   esac
   return 1
 }
