@@ -1,0 +1,37 @@
+#!/sbin/sh
+# Module installer entry point.
+# Loads whichever root manager's installer library is present and hands over to it.
+
+umask 022
+ui_print() { echo "$1"; }
+
+OUTFD=$2
+ZIPFILE=$3
+
+mount /data 2>/dev/null
+
+if [ -f /data/adb/magisk/util_functions.sh ]; then
+  . /data/adb/magisk/util_functions.sh
+elif [ -f /data/adb/ksu/util_functions.sh ]; then
+  . /data/adb/ksu/util_functions.sh
+elif [ -f /data/adb/ap/bin/util_functions.sh ]; then
+  . /data/adb/ap/bin/util_functions.sh
+elif [ -f /data/adb/ap/util_functions.sh ]; then
+  . /data/adb/ap/util_functions.sh
+elif [ -f /data/adb/apd/util_functions.sh ]; then
+  . /data/adb/apd/util_functions.sh
+else
+  ui_print "*******************************"
+  ui_print " Magisk, KernelSU or APatch not found."
+  ui_print " Install this zip from your root manager."
+  ui_print "*******************************"
+  exit 1
+fi
+
+if ! command -v install_module >/dev/null 2>&1; then
+  ui_print "! This root manager does not support zip installation."
+  exit 1
+fi
+
+install_module
+exit 0
