@@ -1,6 +1,7 @@
 id=thermal_relax
 name=Thermal Relax
-version=v1.1
-versionCode=2
+version=v1.2
+versionCode=3
 author=Tareq Alanane
+updateJson=https://raw.githubusercontent.com/Tareq612345/thermal-relax/main/update.json
 description=Removes the thermal throttle ceilings on rooted Android and puts them back with one tap. Stops the vendor thermal daemons, disables the temperature zones, keeps the battery current and voltage protection. Toggle from the module dashboard or the Action button, no reboot.

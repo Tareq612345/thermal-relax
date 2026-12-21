@@ -37,7 +37,7 @@ Turning it off restores the trip values saved before the first run, so the ceili
 2. Open your root manager, go to Modules, Install from storage, and pick the zip.
 3. Reboot.
 
-It turns itself on a few seconds after boot.
+It turns itself on a few seconds after boot. From v1.2 on, your root manager shows an Update button when a newer release is out. Builds before v1.2 do not have that, so they update by hand once.
 
 Works on Magisk, KernelSU, KernelSU Next and APatch. The Action button needs Magisk 28.0 or newer.
 
