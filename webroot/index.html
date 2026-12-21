@@ -61,6 +61,9 @@
         color:var(--dim);font-size:11px;line-height:1;display:grid;place-items:center;padding:0;font-family:serif}
   .hint{font-size:12px;color:var(--dim);margin:8px 0 0;line-height:1.5}
   .hint[hidden]{display:none}
+  .busy{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-inline-start:6px;vertical-align:middle;animation:pulse 1.1s infinite}
+  .busy[hidden]{display:none}
+  @keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
   .foot{text-align:center;color:var(--dim);font-size:11px;padding:8px 0 0}
   #path{direction:ltr;unicode-bidi:isolate}
   .foot button{background:transparent;border:0;color:var(--dim);font:inherit;text-decoration:underline;
@@ -104,7 +107,7 @@
   <div class="card hero">
     <div class="txt">
       <div class="state" id="state">—</div>
-      <div class="since"><span id="sinceLabel"></span> <bdi id="sinceDate"></bdi></div>
+      <div class="since"><span id="sinceLabel"></span> <bdi id="sinceDate"></bdi><span class="busy" id="busy" hidden></span></div>
     </div>
     <button class="switch" id="sw" role="switch" aria-checked="false" aria-label="Thermal ceilings"><span class="knob"></span></button>
   </div>
@@ -285,72 +288,96 @@
     render();
   }
 
+  function setText(id, val){
+    var el = $(id);
+    if(el && el.textContent !== val) el.textContent = val;
+  }
+  function setHTML(id, val){
+    var el = $(id);
+    if(el && el._v !== val){ el.innerHTML = val; el._v = val; }
+  }
+  function setClass(id, cls){
+    var el = $(id);
+    if(el && el.className !== cls) el.className = cls;
+  }
+
   function render(){
     var on = S.state === "on";
-    var st = $("state");
-    st.textContent = S.state ? (on ? t("stateOn") : t("stateOff")) : "—";
-    st.className = "state" + (on ? " on" : "");
-    $("sinceLabel").textContent = S.since ? t("since") : "";
-    $("sinceDate").textContent = S.since || "";
-    $("sw").setAttribute("aria-checked", on ? "true" : "false");
-    $("sw").classList.toggle("on", on);
-    $("sw").disabled = busy || !hasShell;
+    setText("state", S.state ? (on ? t("stateOn") : t("stateOff")) : "\u2014");
+    setClass("state", "state" + (on ? " on" : ""));
+    setText("sinceLabel", S.since ? t("since") : "");
+    setText("sinceDate", S.since || "");
+    var sw = $("sw");
+    var aria = on ? "true" : "false";
+    if(sw.getAttribute("aria-checked") !== aria) sw.setAttribute("aria-checked", aria);
+    if(sw.classList.contains("on") !== on) sw.classList.toggle("on", on);
+    sw.disabled = !hasShell;
 
     var zonesTotal = num(S.zones_total) - num(S.zones_battery);
-    $("zones").textContent = S.zones_total ? (num(S.zones_off) + " / " + zonesTotal) : "—";
-    $("zones").className = "v " + (on && num(S.zones_off) === zonesTotal && zonesTotal > 0 ? "ok" : "");
+    setText("zones", S.zones_total ? (num(S.zones_off) + " / " + zonesTotal) : "\u2014");
+    setClass("zones", "v " + (on && zonesTotal > 0 && num(S.zones_off) === zonesTotal ? "ok" : ""));
 
-    var ceil = num(S.target) ? Math.round(num(S.target) / 1000) : 0;
-    $("trips").textContent = S.trips ? (num(S.trips_at_target) + " / " + num(S.trips)) : "—";
-    $("trips").className = "v " + (on ? "warn" : "");
+    setText("trips", S.trips ? (num(S.trips_at_target) + " / " + num(S.trips)) : "\u2014");
+    setClass("trips", "v " + (on ? "warn" : ""));
 
-    ["dmi","dte"].forEach(function(id, idx){
-      var key = idx === 0 ? "daemon_mi_thermald" : "daemon_thermal_engine";
-      var v = S[key] || "unknown";
-      var el = $(id);
-      el.textContent = t(v) || v;
-      el.className = "v " + (v === "stopped" ? "ok" : (v === "running" ? "warn" : "dim"));
-    });
+    var pairs = [["dmi", "daemon_mi_thermald"], ["dte", "daemon_thermal_engine"]];
+    for(var i = 0; i < pairs.length; i++){
+      var v = S[pairs[i][1]] || "unknown";
+      setText(pairs[i][0], t(v) || v);
+      setClass(pairs[i][0], "v " + (v === "stopped" ? "ok" : (v === "running" ? "warn" : "dim")));
+    }
 
     var hal = S.daemon_thermal_hal || "unknown";
-    $("dhalv").textContent = t(hal) || hal;
-    $("dhalv").className = "v " + (hal === "stopped" ? "warn" : "dim");
+    setText("dhalv", t(hal) || hal);
+    setClass("dhalv", "v " + (hal === "stopped" ? "warn" : "dim"));
 
     var stopHal = String(S.stop_thermal_hal) === "1";
-    $("sw-hal").setAttribute("aria-checked", stopHal ? "true" : "false");
-    $("sw-hal").classList.toggle("on", stopHal);
-    $("sw-hal").disabled = busy || !hasShell;
+    var sh = $("sw-hal");
+    var halAria = stopHal ? "true" : "false";
+    if(sh.getAttribute("aria-checked") !== halAria) sh.setAttribute("aria-checked", halAria);
+    if(sh.classList.contains("on") !== stopHal) sh.classList.toggle("on", stopHal);
+    sh.disabled = !hasShell;
 
     var cpu = num(S.temp_max), bat = num(S.temp_battery);
-    $("tcpu").innerHTML = (cpu ? (cpu / 1000).toFixed(1) : "—") + "<small>°C</small>";
-    $("tbatt").innerHTML = (bat ? (bat / 1000).toFixed(1) : "—") + "<small>°C</small>";
+    setHTML("tcpu", (cpu ? (cpu / 1000).toFixed(1) : "\u2014") + "<small>\u00b0C</small>");
+    setHTML("tbatt", (bat ? (bat / 1000).toFixed(1) : "\u2014") + "<small>\u00b0C</small>");
 
     var chips = document.querySelectorAll(".chip");
-    for(var i = 0; i < chips.length; i++){
-      chips[i].classList.toggle("sel", num(chips[i].getAttribute("data-c")) === num(S.target));
+    for(var j = 0; j < chips.length; j++){
+      var sel = num(chips[j].getAttribute("data-c")) === num(S.target);
+      if(chips[j].classList.contains("sel") !== sel) chips[j].classList.toggle("sel", sel);
     }
 
     var crit = String(S.protect_critical) !== "0";
-    $("sw-crit").setAttribute("aria-checked", crit ? "true" : "false");
-    $("sw-crit").classList.toggle("on", crit);
-    $("sw-crit").disabled = busy || !hasShell;
+    var sc = $("sw-crit");
+    var cAria = crit ? "true" : "false";
+    if(sc.getAttribute("aria-checked") !== cAria) sc.setAttribute("aria-checked", cAria);
+    if(sc.classList.contains("on") !== crit) sc.classList.toggle("on", crit);
+    sc.disabled = !hasShell;
 
     var ro = num(S.zones_readonly);
     $("readonly").hidden = !ro;
-    $("readonly").textContent = ro ? (ro + " " + t("readonly")) : "";
+    setText("readonly", ro ? (ro + " " + t("readonly")) : "");
 
     $("noshell").hidden = hasShell;
-    $("path").textContent = MOD;
-    if(S._version) $("ver").textContent = S._version;
+    setText("path", MOD);
+    if(S._version) setText("ver", S._version);
+    $("busy").hidden = !busy;
   }
 
-  function load(){
+  function poll(){
+    if(document.hidden) return Promise.resolve();
     return exec('sh "' + MOD + '/apply.sh" status').then(function(r){
-      if(r.errno !== 0 && !r.stdout){
-        S = {};
-        render();
-        return;
-      }
+      if(!r.stdout) return;
+      var next = parse(r.stdout);
+      for(var k in next) S[k] = next[k];
+      render();
+    });
+  }
+
+  function loadTrips(){
+    return exec('sh "' + MOD + '/apply.sh" trips').then(function(r){
+      if(!r.stdout) return;
       var next = parse(r.stdout);
       for(var k in next) S[k] = next[k];
       render();
@@ -360,10 +387,12 @@
   function run(cmd, okKey){
     if(busy) return Promise.resolve();
     busy = true;
-    render();
+    $("busy").hidden = false;
     return exec(cmd).then(function(r){
       busy = false;
-      return load().then(function(){
+      $("busy").hidden = true;
+      var chain = (r.errno === 0) ? loadTrips() : Promise.resolve();
+      return chain.then(function(){ return poll(); }).then(function(){
         toast(r.errno === 0 ? t(okKey) : (t("failed") + " (" + r.errno + ")"));
       });
     });
@@ -427,7 +456,7 @@
       applyLang();
     });
 
-    $("refresh").addEventListener("click", function(){ load(); });
+    $("refresh").addEventListener("click", function(){ poll(); loadTrips(); });
   }
 
   function boot(){
@@ -441,8 +470,12 @@
     }
     wire();
     applyLang();
-    load();
-    setInterval(function(){ if(!busy) load(); }, 8000);
+    poll();
+    loadTrips();
+    setInterval(function(){ if(!document.hidden && !busy) poll(); }, 30000);
+    document.addEventListener("visibilitychange", function(){
+      if(!document.hidden && !busy) poll();
+    });
   }
 
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
